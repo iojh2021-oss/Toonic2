@@ -17,7 +17,9 @@ jobs:
           sed -i -E '/permission\.(INTERNET|ACCESS_NETWORK_STATE|GET_ACCOUNTS)"/d' dec/AndroidManifest.xml
           sed -i -E "s/(targetSdkVersion:).*/\1 24/" dec/apktool.yml
           rm -rf dec/lib/x86
+          bash obb.sh pre
           java -jar apktool.jar b dec -o u.apk
+          bash obb.sh post
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           $BT/zipalign -p 4 u.apk a.apk
           echo "$KS_B64" | base64 -d > k.jks
