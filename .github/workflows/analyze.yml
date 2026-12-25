@@ -1,0 +1,26 @@
+name: analyze
+on: [push, workflow_dispatch]
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - run: |
+          F="Toontastic+3D_1.0.5_APKPure.xapk"
+          echo "5256ad04463593c972a820da489cc02dfab3a4614ecc456e13e42958110783c2  $F" | sha256sum -c
+          mkdir -p x out && unzip -q "$F" -d x
+          find x -type f -exec ls -l {} \; > out/files.txt
+          AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt | sort -V | tail -1)
+          for A in $(find x -name '*.apk'); do
+            N=$(basename "$A" .apk)
+            $AAPT dump badging "$A" > out/$N-badging.txt
+            unzip -l "$A" > out/$N-list.txt
+            unzip -p "$A" 'classes*.dex' | strings | grep -iE 'https?://' > out/$N-dex-urls.txt || true
+            unzip -p "$A" assets/bin/Data/Managed/Metadata/global-metadata.dat | strings | grep -iE 'https?://|update|version' > out/$N-il2cpp-strings.txt || true
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: report
+          path: out
