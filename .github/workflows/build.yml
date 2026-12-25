@@ -1,0 +1,30 @@
+name: build
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - env:
+          KS_B64: ${{ secrets.KS_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          unzip -q *.xapk com.google.toontastic.apk
+          wget -q -O apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.10.0/apktool_2.10.0.jar
+          java -jar apktool.jar d -s com.google.toontastic.apk -o dec
+          sed -i -E '/permission\.(INTERNET|ACCESS_NETWORK_STATE|GET_ACCOUNTS)"/d' dec/AndroidManifest.xml
+          sed -i -E "s/(targetSdkVersion:).*/\1 24/" dec/apktool.yml
+          rm -rf dec/lib/x86
+          java -jar apktool.jar b dec -o u.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -p 4 u.apk a.apk
+          echo "$KS_B64" | base64 -d > k.jks
+          mkdir out
+          $BT/apksigner sign --ks k.jks --ks-pass env:KS_PASS --out out/com.google.toontastic.apk a.apk
+          $BT/aapt dump badging out/com.google.toontastic.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/*.apk
